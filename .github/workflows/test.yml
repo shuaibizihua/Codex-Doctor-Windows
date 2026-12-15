@@ -5,17 +5,16 @@ permissions:
 jobs:
   checks:
     runs-on: windows-latest
-    timeout-minutes: 6
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: PowerShell checks and export tests
-        shell: ${{ matrix.shell }}
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: .\tests\Run.ps1
+      - name: PowerShell 7
+        shell: pwsh
         run: .\tests\Run.ps1
       - name: Offline report behavior
         shell: pwsh
