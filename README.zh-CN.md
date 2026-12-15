@@ -25,6 +25,25 @@
 
 这组结果可以帮助缩小排查范围。仅凭两次报告的差异，仍无法确定故障原因。
 
+## 更新后 Codex 或 MCP 无法启动
+
+更新后，如果 `node_repl` 报 `os error 3`，可能是配置仍指向已经移除的目录，见 [openai/codex#26011](https://github.com/openai/codex/issues/26011)。用户环境中保存的 CLI 路径也可能影响桌面端启动，见 [#59179](https://github.com/openai/codex/issues/59179)。双击 **Start.cmd**，查看 v0.2.0 新增的本机检查结果。
+
+| 报告中的检查项 | 在本机核对的位置 |
+| --- | --- |
+| `windows.cli_override.process` | 运行检查的 PowerShell 进程中可见的 `CODEX_CLI_PATH` |
+| `windows.cli_override.user` | Windows 当前用户环境变量中保存的 `CODEX_CLI_PATH` |
+| `mcp.server.N.cli_path` | 显式配置段 `[mcp_servers.<name>.env]` 中的 `CODEX_CLI_PATH` |
+| `mcp.server.N.node_path` | 同一配置段中的 `NODE_REPL_NODE_PATH` |
+
+`N` 按文件中显式服务配置段的顺序从 1 开始编号。例如，`mcp.server.1` 通过，但 `mcp.server.1.cli_path` 失败，说明服务的启动命令文件存在，配置指定的 CLI 可执行文件却找不到了。请对照本机当前安装位置核对该项，修改前先备份配置。避免直接照抄别人电脑上带版本号的路径。
+
+- `fail` 表示本地文件或上级目录缺失。`unknown` 表示路径无法核实。工具不展开变量，跳过网络路径和重解析点。
+- `ok` 仅表示文件存在。旧版 CLI 即使仍在，也可能引发初始化错误，见 [#54635](https://github.com/openai/codex/issues/54635)。工具不启动程序、不检查插件缓存，也不凭目录名判断版本是否过期。
+- 只有识别到对应设置才会出现检查项。权限受限的终端可能读不到用户级变量。进程和用户环境分别显示，已禁用的服务和 URL 服务跳过运行时路径检查。
+
+要用模拟数据复现文件缺失的情况，可在项目根目录运行 [`.\tests\Repro.Tests.ps1`](tests/Repro.Tests.ps1)。
+
 ## PowerShell 用法
 
 在项目根目录运行以下命令。脚本默认仅在控制台显示结果，不写入报告文件。

@@ -25,6 +25,25 @@ Both launchers save HTML and Markdown to `%TEMP%\CodexDoctorWindows` and open th
 
 The WebSocket result gives you a place to start. A change alone cannot establish its cause.
 
+## After an update, Codex or MCP fails to start
+
+If `node_repl` reports `os error 3` after an update, a configured path may still point to a removed folder, as reported in [openai/codex#26011](https://github.com/openai/codex/issues/26011). A saved CLI override can also affect desktop startup ([#59179](https://github.com/openai/codex/issues/59179)). Run **Start.cmd** for the local checks added in v0.2.0.
+
+| Report row | What to check locally |
+| --- | --- |
+| `windows.cli_override.process` | `CODEX_CLI_PATH` visible to the PowerShell process running this check |
+| `windows.cli_override.user` | `CODEX_CLI_PATH` saved in the current user's Windows environment |
+| `mcp.server.N.cli_path` | `CODEX_CLI_PATH` in the explicit `[mcp_servers.<name>.env]` table |
+| `mcp.server.N.node_path` | `NODE_REPL_NODE_PATH` in the same table |
+
+`N` counts explicit server tables in file order, starting at 1. For example, if `mcp.server.1` passes but `mcp.server.1.cli_path` fails, the command file exists but the configured CLI executable is missing. Compare that setting with the current installation and back up the configuration before editing. Avoid copying a versioned path from someone else's machine.
+
+- `fail` means the local file or a parent directory is missing. `unknown` means the path could not be verified. The checks skip variable expansion, network paths and reparse points.
+- `ok` only confirms file presence. An older CLI can still exist and cause setup errors ([#54635](https://github.com/openai/codex/issues/54635)). The tool does not test launches, inspect plugin caches or infer age from a folder name.
+- A row appears only for a detected setting. A restricted shell may hide the saved user value. The two Windows scopes are independent. Disabled and URL-based servers have no runtime path checks.
+
+To reproduce the missing-file case with synthetic inputs, run [`.\tests\Repro.Tests.ps1`](tests/Repro.Tests.ps1) from the project folder.
+
 ## PowerShell
 
 Run these commands from the project folder. By default the script prints results to the console and writes no reports.

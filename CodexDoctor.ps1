@@ -24,10 +24,11 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 . "$PSScriptRoot\src\WindowsChecks.ps1"
 . "$PSScriptRoot\src\McpChecks.ps1"
+. "$PSScriptRoot\src\CliOverride.ps1"
 . "$PSScriptRoot\src\DoctorJson.ps1"
 . "$PSScriptRoot\src\Report.ps1"
 
-$toolVersion = '0.1.0'
+$toolVersion = '0.2.0'
 $mode = 'local'
 $previous = $null
 $latest = $null
@@ -42,7 +43,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Import') {
         $delta = @(Compare-CdwDoctorReports -Before $previous -After $latest)
     }
 } else {
-    $win = @(Get-CdwWindowsChecks)
+    $win = @(Get-CdwWindowsChecks; Get-CdwCliOverrideChecks)
     if ($PSBoundParameters.ContainsKey('ConfigPath')) {
         $mcp = @(Get-CdwMcpChecks -ConfigPath $ConfigPath)
     } else {

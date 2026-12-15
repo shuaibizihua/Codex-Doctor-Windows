@@ -125,6 +125,8 @@ const names = {
   'windows.cli':['CLI discovery','CLI 启动入口'],
   'windows.desktop':['Desktop package','桌面应用包'],
   'windows.alias':['Execution alias','桌面应用执行别名'],
+  'windows.cli_override.process':['CLI override · process','CLI 指定路径 · 当前进程'],
+  'windows.cli_override.user':['CLI override · user','CLI 指定路径 · 当前用户'],
   'windows.proxy':['Proxy settings','代理设置'],
   'app_server.status':['App server','应用服务'],
   'auth.credentials':['Authentication','身份验证'],
@@ -183,6 +185,12 @@ const localText=[
  ['Local command file exists','本地命令文件存在，未实际启动。'],
  ['Local command file missing','找不到本地命令文件，请核对升级后运行时路径是否改变。'],
  ['Matching command','在本地 PATH 中发现命令文件，未实际启动。'],
+ ['CLI override file exists','CODEX_CLI_PATH 所指文件存在，尚未验证版本和启动情况。'],
+ ['CLI override file missing','CODEX_CLI_PATH 指向的文件已不存在，请核对更新后安装位置是否改变。'],
+ ['CLI override not verified','无法核实 CODEX_CLI_PATH。只检查指向本机文件的绝对路径。'],
+ ['Runtime file exists','依赖文件存在，尚未验证版本和启动情况。'],
+ ['Runtime file missing','未找到依赖文件，请核对更新后配置的路径是否失效。'],
+ ['Runtime path not checked','未检测此依赖路径。只检查指向本机文件的绝对路径。'],
  ['No match','当前 PATH 中未找到命令，桌面应用环境可能不同。'],
  ['Command location','无法确定命令位置，仅检查本地路径和简单命令名。']
 ];
@@ -193,6 +201,13 @@ const labels={
  changed:['Changes','有变化'],attention:['Attention','需关注'],other:['Inconclusive','无可比结果']
 };
 const word=k=>labels[k]?t(...labels[k]):k;
+function checkName(id) {
+  if (names[id]) return t(...names[id]);
+  const hit=/^mcp\.server\.(\d+)(?:\.(cli_path|node_path))?$/.exec(id);
+  if (!hit) return t('Other check','其他检查');
+  const suffix={cli_path:'CODEX_CLI_PATH',node_path:'NODE_REPL_NODE_PATH'}[hit[2]];
+  return t('MCP server ','MCP 服务 ')+hit[1]+(suffix?' · '+suffix:'');
+}
 function observation(x){
   if(local) return zh?(localText.find(([start])=>x.summary.startsWith(start))?.[1]||x.summary):x.summary;
   if(x.status==='missing'||x.before==='missing')return t('Only present in one report.','仅一份报告含此项，无法判断趋势。');
@@ -246,7 +261,7 @@ function render(){
  visible.sort((a,b)=>priority(a)-priority(b));
  for(const x of visible){
    const entry=node('div','row'), info=node('div');
-   const label=names[x.id]?t(...names[x.id]):t('MCP server ','MCP 服务 ')+x.id.split('.').pop();
+   const label=checkName(x.id);
    info.append(node('div','title',label+(x.version?'  ·  '+x.version:'')), node('code','',x.id));
    const description=observation(x);
    if(description)info.append(node('div','desc',description));

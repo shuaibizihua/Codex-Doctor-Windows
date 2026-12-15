@@ -16,10 +16,14 @@ function Get-CdwMcpFileState {
         if ($drive.DriveType -ne [IO.DriveType]::Fixed) { return 'skip' }
         $current = $drive.Name
         $parts = $FilePath.Substring(3).Split([char[]]'\/')
+        # Reject unsupported syntax anywhere in the path before inspecting
+        # the first component. A missing prefix alone would otherwise win.
         foreach ($part in $parts) {
             if (!$part -or $part -match '[<>:"|?*\x00-\x1f]|[. ]$|^(con|aux|prn|nul|com[0-9]|lpt[0-9])(\.|$)') {
                 return 'skip'
             }
+        }
+        foreach ($part in $parts) {
             $current = [IO.Path]::Combine($current, $part)
             $attrs = [IO.File]::GetAttributes($current)
             if ($attrs -band [IO.FileAttributes]::ReparsePoint) { return 'skip' }
@@ -32,6 +36,28 @@ function Get-CdwMcpFileState {
             return 'missing'
         }
         return 'skip'
+    }
+}
+
+function Get-CdwMcpRuntimeChecks {
+    param([string]$Id, [hashtable]$Variables)
+    # A working command can still point at a missing helper after an update.
+    # Only check explicitly configured absolute paths. Never look on PATH,
+    # expand environment variables, or assume matching version directories.
+    $keys = [ordered]@{ CODEX_CLI_PATH = 'cli_path'; NODE_REPL_NODE_PATH = 'node_path' }
+    foreach ($key in $keys.Keys) {
+        if (!$Variables.ContainsKey($key)) { continue }
+        $path = $Variables[$key]
+        $state = 'skip'
+        if ($path -and $path -match '^[a-z]:[\\/]' -and $path -notmatch '[%$]') {
+            $state = Get-CdwMcpFileState $path
+        }
+        $resultId = $Id + '.' + $keys[$key]
+        switch ($state) {
+            'exists'  { New-CdwMcpCheck $resultId 'ok' 'Runtime file exists. Version and launch not verified.' }
+            'missing' { New-CdwMcpCheck $resultId 'fail' 'Runtime file missing. Check the configured path after updates.' }
+            default   { New-CdwMcpCheck $resultId 'unknown' 'Runtime path not checked. Only absolute local files can be verified.' }
+        }
     }
 }
 
@@ -60,13 +86,15 @@ function Get-CdwMcpCommandState {
 
 function Read-CdwMcpTables {
     param([string[]]$Lines)
-    # Not a TOML validator. Scan explicit [mcp_servers.name] tables only.
+    # Scan only explicit server tables and their direct .env children.
     # Mask quoted text before counting multiline array brackets. Refuse
     # ambiguous syntax rather than treating strings or nested keys as commands.
     $quoted = '"(?:[^"\\]|\\.)*"|''[^'']*'''
     $field = '(?:[a-zA-Z0-9_-]+|''[^'']+''|"[^"\\]+")'
-    $header = '^\[\s*mcp_servers\s*\.\s*(' + $field + ')\s*\]\s*(?:#.*)?$'
-    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $header = '^\[\s*mcp_servers\s*\.\s*(' + $field + ')\s*(\.\s*(?:env|"env"|''env''))?\s*\]\s*(?:#.*)?$'
+    $assignment = '^(' + $field + ')\s*=\s*(.+)$'
+    # TOML names are case sensitive. An .env table may precede its parent.
+    $servers = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     $tables = [Collections.Generic.List[object]]::new()
     $table = $null
     $depth = 0
@@ -79,11 +107,24 @@ function Read-CdwMcpTables {
         if (!$depth -and $flat.StartsWith('[')) {
             $table = $null
             if ($line -cmatch $header) {
-                if (!$seen.Add($Matches[1].Trim([char[]]'"''')) -or $tables.Count -ge 128) {
-                    throw 'Duplicate or excessive tables'
+                $name = $Matches[1]
+                $isEnv = $Matches.ContainsKey(2)
+                if ($name[0] -in '"', "'") { $name = $name.Substring(1, $name.Length - 2) }
+                if (!$servers.ContainsKey($name)) {
+                    if ($servers.Count -ge 128) { throw 'Excessive server tables' }
+                    $servers[$name] = @{}
                 }
-                $table = @{}
-                $tables.Add($table)
+                $server = $servers[$name]
+                if ($isEnv) {
+                    if ($server.ContainsKey('runtime')) { throw 'Duplicate environment table' }
+                    $server.runtime = @{}
+                    $table = $server.runtime
+                } else {
+                    if ($server.ContainsKey('declared')) { throw 'Duplicate server table' }
+                    $server.declared = $true
+                    $table = $server
+                    $tables.Add($table)
+                }
             } elseif ($flat -cnotmatch '^\[\s*[\w-]+(\s*\.\s*[\w-]+)*\s*\]$|^\[\[\s*[\w-]+(\s*\.\s*[\w-]+)*\s*\]\]$' -or
                 $flat -cmatch '^\[+\s*mcp_servers\s*(?:\]|$)' -or $flat -cmatch '^\[\[\s*mcp_servers\b') {
                 throw 'Unsupported table'
@@ -93,19 +134,27 @@ function Read-CdwMcpTables {
         if (!$depth) {
             if ($flat -cnotmatch '^[\w-]+(\s*\.\s*[\w-]+)*\s*=\s*\S' -or
                 $flat -cmatch '^mcp_servers\s*[.=]') { throw 'Unsupported assignment' }
-            if ($null -ne $table -and $line -cmatch '^(command|enabled|url)\s*=\s*(.+)$') {
+            if ($null -ne $table -and $line -cmatch $assignment) {
                 $key = $Matches[1]
                 $value = $Matches[2]
-                if ($table.ContainsKey($key)) { throw 'Duplicate field' }
-                if ($key -eq 'enabled') {
-                    if ($value -cnotmatch '^(true|false)\s*(?:#.*)?$') { throw 'Invalid enabled flag' }
-                    $table.enabled = $Matches[1] -ceq 'true'
-                } elseif ($value -cmatch "^'([^']*)'\s*(?:#.*)?$") {
-                    $table[$key] = $Matches[1]
-                } elseif ($value -cmatch '^"((?:[^"\\]|\\\\)*)"\s*(?:#.*)?$') {
-                    $table[$key] = $Matches[1].Replace('\\', '\')
-                } else {
-                    throw 'Unsupported command or URL'
+                if ($key[0] -in '"', "'") { $key = $key.Substring(1, $key.Length - 2) }
+                if (($isEnv -and $key -cin 'CODEX_CLI_PATH','NODE_REPL_NODE_PATH') -or
+                    (!$isEnv -and $key -cin 'command','enabled','url')) {
+                    if ($table.ContainsKey($key)) { throw 'Duplicate field' }
+                    if ($key -eq 'enabled') {
+                        if ($value -cnotmatch '^(true|false)\s*(?:#.*)?$') { throw 'Invalid enabled flag' }
+                        $table.enabled = $Matches[1] -ceq 'true'
+                    } elseif ($value -cmatch "^'([^']*)'\s*(?:#.*)?$") {
+                        $table[$key] = $Matches[1]
+                    } elseif ($value -cmatch '^"((?:[^"\\]|\\\\)*)"\s*(?:#.*)?$') {
+                        $table[$key] = $Matches[1].Replace('\\', '\')
+                    } elseif ($isEnv) {
+                        # Preserve only that the key exists. Do not guess at
+                        # unsupported escape sequences or non-string values.
+                        $table[$key] = $null
+                    } else {
+                        throw 'Unsupported command or URL'
+                    }
                 }
             }
         }
@@ -164,6 +213,9 @@ function Get-CdwMcpChecks {
                 'onpath'  { New-CdwMcpCheck $id 'ok' 'Matching command file found on the local PATH. Launch not tested.' }
                 'offpath' { New-CdwMcpCheck $id 'warning' 'No match on the checked local PATH entries. The app environment may differ.' }
                 default   { New-CdwMcpCheck $id 'unknown' 'Command location not verified. Only local paths and simple command names are checked.' }
+            }
+            if ($table.ContainsKey('runtime')) {
+                Get-CdwMcpRuntimeChecks -Id $id -Variables $table.runtime
             }
         }
     }

@@ -26,7 +26,7 @@ function renderReport(mode, rows) {
     createTextNode: text => ({ textContent: text })
   };
   elements.payload.textContent = JSON.stringify({
-    report: { mode, rows, tool: '0.1.0', from: '0.166.0', to: '0.167.0', skipped: 1 },
+    report: { mode, rows, tool: '0.2.0', from: '0.166.0', to: '0.167.0', skipped: 1 },
     markdown: 'Issue draft'
   });
   vm.runInNewContext(source, { document, navigator: { language: 'en-US' } });
@@ -64,6 +64,16 @@ async function test() {
     assert.equal(doc.rows.children.length, 2);
     assert.equal(doc.empty.hidden, true);
   }
+  const env = renderReport('local',[
+    {id:'mcp.server.12.node_path',status:'fail',summary:'Runtime file missing. Check the configured path after updates.'},
+    {id:'mcp.server.3.cli_path',status:'ok',summary:'Runtime file exists. Version and launch not verified.'},
+    {id:'windows.cli_override.user',status:'unknown',summary:'CLI override not verified. Only absolute local files are checked.'}
+  ]);
+  assert.match(env.rows.children[1].children[0].children[0].textContent,/12 · NODE_REPL_NODE_PATH/);
+  env.lang.onclick();
+  assert.match(env.rows.children[1].children[0].children[2].textContent,/未找到依赖/);
+  assert.match(env.rows.children[2].children[0].children[0].textContent,/3 · CODEX_CLI_PATH/);
+  assert.match(env.rows.children[3].children[0].children[0].textContent,/当前用户/);
   console.log('Report rendering, filters, language, modal and clipboard fallback passed.');
 }
 test().catch(err => { console.error(err); process.exitCode = 1; });
