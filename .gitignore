@@ -1,0 +1,15 @@
+# Runtime and local data
+reports/
+cdw-*.html
+cdw-*.md
+*.json
+!samples/before.json
+!samples/after.json
+*.toml
+*.log
+*.zip
+.env*
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

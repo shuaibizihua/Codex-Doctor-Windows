@@ -1,0 +1,22 @@
+name: Windows tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: PowerShell checks and export tests
+        shell: ${{ matrix.shell }}
+        run: .\tests\Run.ps1
+      - name: Offline report behavior
+        shell: pwsh
+        run: node tests/report.test.cjs

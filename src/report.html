@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Codex Doctor Windows</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192838;--muted:#53677a;--line:#dfe6ed;--paper:#fff;--blue:#254dd1;--bg:#f4f7fa;--mono:Consolas,"Courier New",monospace;color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+header{background:#12253c;color:white}
+.wrap{max-width:1072px;margin:auto;padding:0 32px}
+.bar,.flex,.actions,button,.tag,.metric,.desc{display:flex;align-items:center;gap:10px}
+.flex,.bar{justify-content:space-between;flex-wrap:wrap}
+.bar{min-height:68px;padding-block:14px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:650;font-size:17px}
+.logo svg{width:31px;height:31px}
+code,small{font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+small{color:#AEC3DD}
+button{background:#fff;cursor:pointer;font:inherit;font-weight:600;border:1px solid var(--line);color:inherit;padding:9px 15px;border-radius:8px;justify-content:center;font-size:14px}
+button:hover{background:#eef4ff}button:focus-visible,textarea:focus-visible{outline:3px solid #4e99ff;outline-offset:3px}
+#lang{border-color:#556981;background:none;padding:6px 12px}
+#lang:hover{background:#283c55}
+main{padding:38px 0}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,4vw,35px);letter-spacing:-.8px;line-height:1.25}
+h2{font-size:18px;letter-spacing:-.2px}
+#sub{color:var(--muted);margin-top:8px}
+.eyebrow{color:var(--blue);font:600 12px/1.7 var(--mono);letter-spacing:1.4px;margin-bottom:8px}
+.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.primary:hover{background:#193eb7}
+.actions{flex-wrap:wrap}
+.stats,.panel,dialog{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #192f4505}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:21px 0;margin:26px 0 20px}
+.metric{padding:0 22px;align-items:flex-start;gap:4px;flex-direction:column;border-left:1px solid var(--line)}
+.metric:first-child{border:0}
+.metric strong{font:600 30px/1.2 var(--mono);color:var(--ink)}
+.metric span{font-weight:600;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--color)}
+.ok,.improved{--color:#08734d;--soft:#e6f6ed}
+.warning{--color:#925500;--soft:#fff3d9}
+.fail,.regressed{--color:#bd3444;--soft:#ffecef}
+.unknown,.missing,.removed,.unchanged{--color:#586a7d;--soft:#eef2f6}
+.added,.all,.changed{--color:#2b52cb;--soft:#eaf0ff}
+.panel{overflow:hidden}
+.controls{padding:17px 22px;border-bottom:1px solid var(--line);gap:14px}
+#filters{display:flex;background:#f1f4f7;gap:3px;padding:4px;border-radius:9px}
+#filters button{border:0;background:none;color:var(--muted);font-size:13px;padding:6px 10px;border-radius:6px}
+#filters button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 4px #12234025}
+.row{display:grid;grid-template-columns:minmax(200px,1fr) 125px;gap:12px;padding:18px 22px;align-items:center}
+.compare .row{grid-template-columns:minmax(230px,1fr) repeat(3,130px)}
+.row+.row{border-top:1px solid var(--line)}
+.label{font-size:13px;font-weight:600;color:var(--muted);background:#f9fbfc;padding-block:11px}
+.title{font-weight:600;overflow-wrap:anywhere}
+.row code{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.tag{width:fit-content;color:var(--color);background:var(--soft);font-size:13px;font-weight:600;padding:4px 10px;border-radius:6px;gap:6px}
+.desc{font-size:14px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+#empty{padding:38px 20px;text-align:center;color:var(--muted)}
+footer{padding:16px 2px;font-size:13px;color:var(--muted)}
+dialog{width:min(640px,94%);padding:24px;color:var(--ink)}
+dialog::backdrop{background:#11243677}
+textarea{width:100%;height:min(48vh,370px);resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:8px;font:14px/1.55 var(--mono);color:inherit;padding:14px;margin:16px 0}
+#notice{margin-top:10px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:800px){
+ .wrap{padding-inline:16px}.bar small{display:none}.logo{font-size:15px}
+ main{padding:24px 0}.actions{margin-top:12px}.metric{padding:0 14px}
+ .compare .row{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .compare .row>div:first-child{grid-column:1/-1}
+ .compare .label>div:first-child{display:none}.row{padding:14px 16px;grid-template-columns:1fr auto}
+ .controls{padding:15px}.tag{font-size:12px;padding:4px 7px}
+ .compare .tag{align-self:start;flex-wrap:wrap}
+}
+@media(max-width:530px){
+ .stats{grid-template-columns:repeat(2,1fr);row-gap:18px}.metric:nth-child(3){border:0}
+ .actions{width:100%}#preview{width:100%}.logo{gap:7px}.logo svg{width:24px}
+ .row{grid-template-columns:minmax(0,1fr) auto}.tag .dot{display:none}
+}
+@media print{header,.actions,#filters,dialog{display:none}body{background:white}.row{break-inside:avoid}.wrap{padding:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="logo"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3c64f4"/><path d="M4 16h6l3-7 5 15 3-8h7" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.4"/></svg>Codex Doctor Windows <small id="build"></small></div>
+<button id="lang">中文</button>
+</div></header>
+<div class="wrap">
+<main>
+<div class="eyebrow" id="kicker"></div>
+<div class="flex">
+<div><h1 id="headline"></h1><p id="sub"></p></div>
+<div class="actions"><button id="preview" class="primary"></button></div>
+</div>
+<section class="stats" id="stats"></section>
+<section class="panel" id="panel">
+<div class="flex controls"><h2 id="section"></h2><div id="filters"></div></div>
+<div id="rows"></div><div id="empty" hidden></div>
+</section>
+<footer id="foot"></footer>
+<noscript>Open the accompanying Markdown report if JavaScript is disabled. 如未启用 JavaScript，请查看同名 Markdown 报告。</noscript>
+</main>
+</div>
+<dialog id="dialog" aria-labelledby="issue"><div class="flex"><h2 id="issue"></h2><button id="close"></button></div>
+<p id="notice"></p><textarea readonly aria-label="Markdown" id="md" spellcheck="false"></textarea>
+<div class="flex"><span id="feedback" role="status"></span><button id="copy" class="primary"></button></div>
+</dialog>
+<script type="application/json" id="payload">__CDW_REPORT__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const {report:r,markdown} = JSON.parse($('payload').textContent);
+const diff = r.mode==='compare', local = r.mode==='local';
+let zh = navigator.language.toLowerCase().startsWith('zh'), filter='all';
+const t = (a,b) => zh ? b : a;
+const node = (tag,cls,txt) => {
+  const el=document.createElement(tag);
+  if(cls) el.className=cls;
+  if(txt!==undefined) el.textContent=txt;
+  return el;
+};
+const names = {
+  'windows.os':['Windows','Windows 系统'],
+  'windows.powershell':['PowerShell','PowerShell 版本'],
+  'windows.cli':['CLI discovery','CLI 启动入口'],
+  'windows.desktop':['Desktop package','桌面应用包'],
+  'windows.alias':['Execution alias','桌面应用执行别名'],
+  'windows.proxy':['Proxy settings','代理设置'],
+  'app_server.status':['App server','应用服务'],
+  'auth.credentials':['Authentication','身份验证'],
+  'config.load':['Configuration loading','配置加载'],
+  'desktop.app.version':['Desktop version','桌面端版本'],
+  'desktop.app_server.handshake':['App server handshake','应用服务握手'],
+  'desktop.security.enforcement':['Desktop security','桌面安全设置'],
+  'git.environment':['Git environment','Git 环境'],
+  'git.worktree.dev_drive':['Git worktree Dev Drive','Git 工作树开发人员驱动器'],
+  'installation':['CLI installation','CLI 安装'],
+  'mcp.config':['MCP configuration','MCP 配置'],
+  'network.env':['Network environment','网络环境'],
+  'network.provider_reachability':['Provider HTTP','HTTP 连接'],
+  'network.websocket_reachability':['Responses WebSocket','WebSocket 连接'],
+  'runtime.provenance':['Runtime source','运行时来源'],
+  'runtime.search':['Runtime lookup','运行时路径'],
+  'sandbox.filesystem_paths':['Sandbox paths','沙盒路径'],
+  'sandbox.helpers':['Sandbox helpers','沙盒辅助程序'],
+  'security.endpoint':['Endpoint security','终端安全'],
+  'state.paths':['State directories','状态目录'],
+  'state.rollout_db_parity':['Local history','本地历史一致性'],
+  'system.disk':['Disk space','磁盘空间'],
+  'system.environment':['System environment','系统环境'],
+  'terminal.env':['Terminal environment','终端环境'],
+  'terminal.title':['Terminal title','终端标题'],
+  'updates.status':['Updates','更新状态']
+};
+
+const localText=[
+ ['PowerShell host','已识别当前 PowerShell 版本。'],['Windows kernel','已识别 Windows 内核版本。'],
+ ['One local','本地 PATH 中找到一个启动目录，未运行程序。'],
+ ['Multiple local','发现多个启动目录，请核对 PATH 顺序和所用版本。'],
+ ['No CLI','本地 PATH 中未找到 CLI，桌面应用可独立使用。'],
+ ['Store package registered and','应用已注册，清单中的入口文件存在。'],
+ ['Registered desktop','无法访问已注册的入口文件，请检查应用安装状态。'],
+ ['Store package registered.','应用已注册，未能核实启动入口。'],
+ ['No OpenAI','当前用户未注册对应的商店应用包。'],
+ ['Store package lookup','当前终端无法查询应用包，建议在本机 PowerShell 中复查。'],
+ ['A desktop','找到桌面应用别名文件，未进行启动测试。'],
+ ['Declared desktop','未找到清单中的别名，请查看 Windows 应用执行别名设置。'],
+ ['No desktop','未能确认当前用户的应用别名。'],
+ ['Process proxy variables are','进程设置了代理，系统手动代理已关闭。请确认是否符合预期。'],
+ ['WinINET manual proxy is on','系统手动代理已开启，当前进程没有代理变量。请确认是否符合预期。'],
+ ['WinINET manual proxy is enabled','系统手动代理已开启，但没有服务器设置。'],
+ ['Process and WinINET manual','进程和系统都启用了代理，未比较地址。'],
+ ['Manual proxy is off','手动代理已关闭，系统仍保留服务器设置。'],
+ ['Process proxy variables and','进程和系统手动代理均关闭，未检查自动配置脚本。'],
+ ['Process and WinINET proxy','无法比较进程与系统代理设置。'],
+ ['No configuration','未找到配置文件，已跳过 MCP 检查。'],
+ ['Only regular','只检查本地固定磁盘上不超过 1 MiB 的常规文件。'],
+ ['Cannot safely','无法完整读取，请检查文件权限、TOML 语法和表格式。'],
+ ['No explicit','未发现支持的 MCP 服务表。'],
+ ['Read explicit','已读取服务表，仅检查启动命令，不校验完整 TOML 语法。'],
+ ['Disabled server','服务已禁用，跳过检查。'],['Both URL','同时存在 URL 和命令，请核对传输方式。'],
+ ['URL server','远程服务，未发起网络请求。'],['No supported','找不到可识别的命令或 URL，请核对服务表。'],
+ ['Local command file exists','本地命令文件存在，未实际启动。'],
+ ['Local command file missing','找不到本地命令文件，请核对升级后运行时路径是否改变。'],
+ ['Matching command','在本地 PATH 中发现命令文件，未实际启动。'],
+ ['No match','当前 PATH 中未找到命令，桌面应用环境可能不同。'],
+ ['Command location','无法确定命令位置，仅检查本地路径和简单命令名。']
+];
+const labels={
+ all:['All checks','全部检查'],ok:['Passed','正常'],fail:['Failed','失败'],warning:['Warning','告警'],
+ unknown:['Unverified','未确认'],missing:['Missing','缺失'],regressed:['Regressed','变差'],
+ improved:['Improved','改善'],unchanged:['Unchanged','未变'],added:['Added','新增'],removed:['Removed','移除'],
+ changed:['Changes','有变化'],attention:['Attention','需关注'],other:['Inconclusive','无可比结果']
+};
+const word=k=>labels[k]?t(...labels[k]):k;
+function observation(x){
+  if(local) return zh?(localText.find(([start])=>x.summary.startsWith(start))?.[1]||x.summary):x.summary;
+  if(x.status==='missing'||x.before==='missing')return t('Only present in one report.','仅一份报告含此项，无法判断趋势。');
+  if(x.status==='unknown')return t('This status is not recognized.','未识别此状态。');
+  if(!['warning','fail'].includes(x.status))return '';
+  switch(x.id){
+   case 'network.websocket_reachability':return t('Compare HTTP and WebSocket results. Check whether the network permits WebSocket connections.','对照 HTTP 检查结果，确认当前网络是否允许 WebSocket 连接。');
+   case 'network.provider_reachability':return t('Review the service status and local network settings.','检查服务状态与本地网络设置。');
+   case 'mcp.config':return t('Run the local check to review MCP command paths.','运行本机检查，核对 MCP 命令路径。');
+   case 'config.load':return t('Review recent configuration edits and TOML syntax.','复查最近修改的配置和 TOML 语法。');
+   case 'auth.credentials':return t('Check sign-in status in your client. Never post credentials.','核对客户端登录状态，请勿公开任何凭据。');
+   case 'system.disk':return t('Check free space on the installation and data drives.','检查安装目录与数据目录所在磁盘的可用空间。');
+   default:return t('Review this check locally in the original report.','请在本机查看原始报告中这项检查的详情。');
+  }
+}
+const focus=x=>x.status==='fail'||x.status==='warning';
+const changed=x=>x.change!=='unchanged'&&x.change!=='unknown';
+function badge(k){
+ const b=node('span','tag '+k);
+ b.append(node('i','dot'),document.createTextNode(word(k)));
+ return b;
+}
+function render(){
+ document.documentElement.lang=zh?'zh-CN':'en';
+ $('lang').textContent=zh?'English':'简体中文';
+ $('build').textContent='v'+r.tool;
+ $('kicker').textContent=t('OFFLINE   /   WINDOWS','离线分析   /   WINDOWS');
+ $('headline').textContent=diff?t('Report comparison','诊断报告对比'):local?t('Local checks','本机环境检查'):t('Report summary','诊断报告摘要');
+ $('sub').textContent=diff?'Codex  '+(r.from||'—')+'  →  '+(r.to||'—')+'   ·   '+t('Earlier and later snapshots','前后两份报告'):local?t('Read-only checks of the current Windows environment.','只读检查当前 Windows 环境。'):t('Imported Codex report','已导入 Codex 报告')+'  '+r.to;
+ $('preview').textContent=t('Preview issue draft  ↗','预览 Issue 草稿  ↗');
+ $('section').textContent=t('Check results','检查结果');
+ $('panel').className='panel'+(diff?' compare':'');
+ const stats=diff?['all','regressed','improved','other']:['ok','warning','fail','unknown'];
+ $('stats').replaceChildren(...stats.map(k=>{
+   const a=node('div','metric '+(k==='other'?'unknown':k));
+   const count=r.rows.filter(x=>k==='all'||(k==='other'?['added','removed','unknown'].includes(x.change):(diff?x.change:x.status)===k)).length;
+   const cap=node('span'); cap.append(node('i','dot'),document.createTextNode(word(k)));
+   a.append(cap,node('strong','',String(count).padStart(2,'0')));return a;
+ }));
+ const tabs=diff?['all','attention','changed']:['all','attention','unknown'];
+ $('filters').replaceChildren(...tabs.map(k=>{
+   const b=node('button','',k==='all'?t('All','全部'):word(k));
+   b.setAttribute('aria-pressed',String(filter===k));
+   b.onclick=()=>{filter=k;render();$('filters').querySelector('[aria-pressed=true]').focus()};return b;
+ }));
+ const head=node('div','row label');
+ for(const s of (diff?[t('Check','检查项'),t('Before','之前'),t('After','之后'),t('Change','变化')]:[t('Check','检查项'),t('Status','状态')]))head.append(node('div','',s));
+ $('rows').replaceChildren(head);
+ const visible=r.rows.filter(x=>filter==='all'||(filter==='attention'?focus(x):filter==='changed'?changed(x):x.status==='unknown'));
+ const priority=x=>x.change==='regressed'?0:x.status==='fail'?1:x.status==='warning'?2:x.change==='improved'?3:4;
+ visible.sort((a,b)=>priority(a)-priority(b));
+ for(const x of visible){
+   const entry=node('div','row'), info=node('div');
+   const label=names[x.id]?t(...names[x.id]):t('MCP server ','MCP 服务 ')+x.id.split('.').pop();
+   info.append(node('div','title',label+(x.version?'  ·  '+x.version:'')), node('code','',x.id));
+   const description=observation(x);
+   if(description)info.append(node('div','desc',description));
+   entry.append(info);
+   if(diff)entry.append(badge(x.before));
+   entry.append(badge(x.status));
+   if(diff)entry.append(badge(x.change));
+   $('rows').append(entry);
+ }
+ $('empty').hidden=visible.length!==0;
+ $('empty').textContent=t('No checks match this filter.','没有符合条件的检查项。');
+ $('foot').textContent=(diff?t('A change does not establish the cause. ','变化本身不能说明原因。 '):'')+
+ (r.skipped?t('Excluded unrecognized entries: ','已忽略的未知检查项数量：')+r.skipped+' · ':'')+
+ t('Offline report. Review versions and results before sharing. Independent community tool.','离线报告。分享前请核对版本和检查结果。本工具由社区独立开发。');
+ $('issue').textContent=t('Issue draft','Issue 草稿');
+ $('notice').textContent=t('This draft includes all results. Add steps to reproduce after copying. Nothing is posted.','草稿包含全部结果。复制后请补充复现步骤，此处不会自动发布。');
+ $('md').value=markdown;
+ $('copy').textContent=t('Copy Markdown','复制 Markdown');
+ $('close').textContent=t('Close','关闭');
+}
+$('preview').onclick=()=>{$('feedback').textContent='';$('dialog').showModal()};
+$('lang').onclick=()=>{zh=!zh;render()};
+$('close').onclick=()=>$('dialog').close();
+$('copy').onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText(markdown);
+  $('feedback').textContent=t('Copied','已复制');
+ }catch{
+  $('md').focus();$('md').select();
+  $('feedback').textContent=t('Press Ctrl+C to copy.','请按 Ctrl+C 复制。');
+ }
+};
+render();
+</script>
+</body>
+</html>

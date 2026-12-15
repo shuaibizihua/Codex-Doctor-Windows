@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "codexVersion": "0.166.0",
+  "checks": [
+    {
+      "id": "installation",
+      "status": "ok"
+    },
+    {
+      "id": "auth.credentials",
+      "status": "ok"
+    },
+    {
+      "id": "network.provider_reachability",
+      "status": "ok"
+    },
+    {
+      "id": "network.websocket_reachability",
+      "status": "ok"
+    },
+    {
+      "id": "mcp.config",
+      "status": "warning"
+    },
+    {
+      "id": "desktop.app.version",
+      "status": "ok"
+    },
+    {
+      "id": "runtime.search",
+      "status": "ok"
+    }
+  ]
+}

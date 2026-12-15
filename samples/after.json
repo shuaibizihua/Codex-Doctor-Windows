@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "codexVersion": "0.167.0",
+  "checks": {
+    "installation": {
+      "status": "ok"
+    },
+    "auth.credentials": {
+      "status": "ok"
+    },
+    "network.provider_reachability": {
+      "status": "ok"
+    },
+    "network.websocket_reachability": {
+      "status": "fail"
+    },
+    "mcp.config": {
+      "status": "ok"
+    },
+    "desktop.app.version": {
+      "status": "ok"
+    },
+    "config.load": {
+      "status": "warning"
+    }
+  }
+}
