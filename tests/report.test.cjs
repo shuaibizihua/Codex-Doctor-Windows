@@ -32,7 +32,21 @@ function renderReport(mode, rows) {
   vm.runInNewContext(source, { document, navigator: { language: 'en-US' } });
   return elements;
 }
+function testFailureWithUnknownBaseline() {
+  const report = renderReport('compare', [
+    { id: 'mcp.config', before: 'unknown', status: 'fail', change: 'unknown' },
+    { id: 'system.disk', before: 'missing', status: 'ok', change: 'added' }
+  ]);
+  const visibleIds = () => report.rows.children.slice(1).map(row => row.children[0].children[1].textContent);
+  assert.deepEqual(report.stats.children.map(metric => metric.children[1].textContent),
+    ['02', '00', '00', '02'], 'An unknown baseline cannot establish a regression');
+  report.filters.children[1].onclick();
+  assert.deepEqual(visibleIds(), ['mcp.config'], 'The current failure still needs attention');
+  report.filters.children[2].onclick();
+  assert.deepEqual(visibleIds(), ['system.disk'], 'Only the newly added check has a known change');
+}
 async function test() {
+  testFailureWithUnknownBaseline();
   const comparison = renderReport('compare', [
     { id: 'mcp.config', status: 'ok', before: 'warning', change: 'improved' },
     { id: 'network.websocket_reachability', status: 'fail', before: 'ok', change: 'regressed' },
